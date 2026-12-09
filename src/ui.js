@@ -201,24 +201,31 @@ MOUNT.home = async () => {
     if (VIEW !== "home") return;
     const top = pool.list.filter(t => t.img).slice(0, 80);
     if (!top.length) return;
-    const t = OTD = top[hashStr(dayKey() + zoneKey(curZone()) + ROOT()) % top.length];
+    const i0 = hashStr(dayKey() + zoneKey(curZone()) + ROOT()) % top.length;
     const b = $("#otd");
     if (!b) return;
-    /* l'oiseau du jour fait l'affiche : photo moyenne d'abord (rapide), puis la grande */
-    const im = b.querySelector("img"), big = sizeUrl(t.img.md, "large");
+    /* l'oiseau du jour fait l'affiche : photo moyenne d'abord (rapide), puis la grande.
+       Photo injoignable (lien mort, réseau) : on passe à l'espèce suivante plutôt que de laisser l'affiche vide. */
+    const im = b.querySelector("img");
+    const show = n => {
+    const t = OTD = top[(i0 + n) % top.length], big = sizeUrl(t.img.md, "large");
     const nm = $("#otdName"), la = $("#otdLa"), k = $("#otdK");
     if (nm) { nm.textContent = nameFr(t); nm.classList.add("in"); }
     if (la) la.textContent = t.fr ? t.sci : "";
     if (k) k.textContent = GRP().one + " du jour";
-    im.onload = () => { b.classList.add("on"); b.disabled = false; if (im.src !== big && !im.dataset.tall && !navigator.connection?.saveData) { const hi = new Image(); hi.onload = () => { if (im.isConnected && !im.dataset.tall) im.src = big; }; hi.src = big; } };
+    let first = true;
+    im.onerror = () => { if (first && n < 4 && n + 1 < top.length && im.isConnected) show(n + 1); };
+    im.onload = () => { b.classList.add("on"); b.disabled = false; if (first) { first = false; tall(t); } if (im.src !== big && !im.dataset.tall && !navigator.connection?.saveData) { const hi = new Image(); hi.onload = () => { if (im.isConnected && !im.dataset.tall) im.src = big; }; hi.src = big; } };
     im.src = t.img.md;
-    otdTall(t).then(ph => {
+    };
+    const tall = t => otdTall(t).then(ph => {
       if (!ph || !im.isConnected) return;
       im.dataset.tall = "1";
       const hi = new Image();
       hi.onload = () => { if (!im.isConnected) return; b.classList.toggle("fit", ph.r < 1.3); b.style.setProperty("--bg", `url("${hi.src}")`); im.src = hi.src; };
       hi.src = navigator.connection?.saveData ? ph.md : ph.lg;
     }).catch(() => {});
+    show(0);
   } catch (e) { /* hors ligne : l'affiche reste en aplats */ }
 };
 
@@ -1022,6 +1029,9 @@ const TOUR = [
 ];
 /* Numéro de version : 2.x = mises à jour d'octobre 2026 ; chaque mise en ligne ajoute une ligne en haut */
 const NEWS = [
+  { v: "2026-12-09.1", n: "5.13", items: [
+    { ic: "frame", t: "Photo du jour réparée", d: "Quand la photo du jour ne se chargeait pas, l'affiche de l'accueil restait vide. Maintenant l'appli passe à l'espèce suivante. Merci pour le signalement !" }
+  ] },
   { v: "2026-11-21.1", n: "5.12", items: [
     { ic: "user", t: "Profil réparé", d: "Avec un emblème ou un cadre de maîtrise porté, l'appli plantait au démarrage : le bouton Profil ne répondait plus et l'emblème disparaissait. C'est corrigé, tes achats sont intacts. Merci pour le signalement !" }
   ] },
